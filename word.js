@@ -499,7 +499,7 @@ function makeHoldBtn(kind, label, ms, action, icon) {
      opts.onEnd  = called when this utterance finishes (or the
                    silent fallback finishes), so a game can chain
                    "speak the choice → then judge → speak feedback".
-     opts.rate   = words per second-ish pace (default 0.95).
+     opts.rate   = words per second-ish pace (default 0.85).
 
    Highlight order: speech boundary events when the voice sends
    them → proportional-timing fallback while a voice exists →
@@ -574,6 +574,36 @@ function silentWalk(words, ms, done) {
   currentFallback = window.setTimeout(tick, step);
 }
 
+/* Best available voice, best-first:
+     1. an installed natural voice (Windows 11 / Edge exposes these)
+     2. an online natural voice (Edge's cloud voices)
+     3. Google's soft online voice (what Chrome offers on Windows)
+     4. the SAPI voices, gentlest first: Zira → Mark → David
+   Chrome on Windows only ever lists SAPI + Google, Edge adds the
+   natural ones — the ladder picks each browser's best automatically.
+   Pass wantLocal=true to stay on the machine; used to retry after
+   a cloud voice fails, so the retry can't fail the same way. */
+function pickVoice(wantLocal) {
+  try {
+    const all = window.speechSynthesis.getVoices() || [];
+    const en = all.filter((v) => /^en[-_]/i.test(v.lang || ''));
+    if (!en.length) return null;
+    const named = (re) => en.find((v) => re.test(v.name));
+    const natural = (local) => en.find(
+      (v) => /natural/i.test(v.name) && !!v.localService === local);
+    const installedNatural = natural(true);
+    if (installedNatural) return installedNatural;
+    if (!wantLocal) {
+      const cloudNatural = natural(false);
+      if (cloudNatural) return cloudNatural;
+      const google = named(/^Google US English$/i);
+      if (google) return google;
+    }
+    return named(/\bZira\b/i) || named(/\bMark\b/i) || named(/\bDavid\b/i) ||
+      en.find((v) => v.localService) || en[0];
+  } catch (err) { return null; }
+}
+
 /* speak("the cat sat", { words: spans, onEnd: fn })
    Returns true if speech (or a silent walk) was started. */
 function speak(text, opts) {
@@ -635,18 +665,23 @@ function speak(text, opts) {
     return true;
   }
 
-  utter.rate = opts.rate || 0.95;
+  utter.rate = opts.rate || 0.85;
   utter.pitch = 1;
   utter.volume = 1;
-  /* Prefer a local English voice — more reliable offline. */
+  /* Best available voice (natural → Google → gentlest SAPI). */
+  let chosenVoice = null;
   try {
-    const voices = window.speechSynthesis.getVoices() || [];
-    const pick = voices.find((v) => /en[-_]US/i.test(v.lang) && v.localService) ||
-                 voices.find((v) => /^en/i.test(v.lang)) || null;
-    if (pick) utter.voice = pick;
-  } catch (err) { /* default voice */ }
+    chosenVoice = opts.voice || pickVoice(false);
+    if (chosenVoice) utter.voice = chosenVoice;
+  } catch (err) { chosenVoice = null; }
 
   const totalMs = Math.max(700, spoken.split(/\s+/).length * 300);
+
+  /* Some engines (especially cloud voices) need a moment before
+     audio actually starts — the karaoke walk waits for onstart so
+     it never outruns speech that hasn't begun yet. */
+  let speechStarted = false;
+  utter.onstart = () => { speechStarted = true; };
 
   /* Karaoke: boundary events when the engine sends them. */
   let sawBoundary = false;
@@ -670,9 +705,25 @@ function speak(text, opts) {
     finish();
   };
   utter.onend = safeEnd;
-  utter.onerror = () => {
-    /* Engine failed mid-flight — finish the sequence silently. */
+  utter.onerror = (e) => {
     if (gen !== speakGen || ended) return;
+    const code = e && e.error;
+    /* A cloud voice can drop mid-sentence (network hiccup). We
+       still own the slot (pendingEnd === onEnd) and this utterance
+       hasn't been retried yet — say the same words once more on a
+       local voice so the game still hears the choice before judging. */
+    if (chosenVoice && !chosenVoice.localService && !opts.voice &&
+        pendingEnd === onEnd && code !== 'interrupted' && code !== 'canceled') {
+      const local = pickVoice(true);
+      if (local && local !== chosenVoice) {
+        ended = true;
+        pendingEnd = null;   /* speak() would otherwise fire our own
+                                onEnd as "the previous sequence" */
+        speak(spoken, Object.assign({}, opts, { voice: local }));
+        return;
+      }
+    }
+    /* Engine failed mid-flight — finish the sequence silently. */
     ended = true;
     if (currentFallback) { clearTimeout(currentFallback); currentFallback = null; }
     silentWalk(words, words ? Math.min(900, totalMs) : 0, () => {
@@ -700,18 +751,26 @@ function speak(text, opts) {
      walk only paints — ending waits for onend (with a grace
      period), so a slow voice is never cut off by the estimate. */
   if (words && words.length) {
-    currentFallback = window.setTimeout(() => {
-      if (gen !== speakGen) return;      // superseded — leave state alone
-      currentFallback = null;
-      if (sawBoundary || ended) return;
-      silentWalk(words, totalMs, () => {
-        if (gen !== speakGen || ended) return;
-        currentGrace = window.setTimeout(() => {
-          currentGrace = null;
-          if (gen === speakGen && !ended) safeEnd();
-        }, 900);
-      });
-    }, 350);
+    let tries = 0;
+    const armWalk = () => {
+      currentFallback = window.setTimeout(() => {
+        if (gen !== speakGen) return;    // superseded — leave state alone
+        currentFallback = null;
+        if (sawBoundary || ended) return;
+        /* Voice hasn't started yet (cloud voices fetch first) —
+           re-arm briefly so the walk doesn't outrun it. ~2.5s max,
+           then walk anyway in case onstart never fires. */
+        if (!speechStarted && tries < 7) { tries += 1; armWalk(); return; }
+        silentWalk(words, totalMs, () => {
+          if (gen !== speakGen || ended) return;
+          currentGrace = window.setTimeout(() => {
+            currentGrace = null;
+            if (gen === speakGen && !ended) safeEnd();
+          }, 900);
+        });
+      }, 350);
+    };
+    armWalk();
   }
 
   /* Watchdog: some engines never fire onend (mobile quirk). */
