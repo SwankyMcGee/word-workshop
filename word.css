@@ -672,7 +672,7 @@ html[data-theme="warm"] .chip[aria-pressed="true"] {
   gap: .35rem;
 }
 
-.choice.sym-choice .sym-card svg { width: clamp(84px, 20vw, 128px); }
+.choice.sym-choice .sym-card .sym-svg { width: clamp(84px, 20vw, 128px); }
 
 .choice.sym-choice .sym-label {
   font-size: clamp(1.2rem, 3.6vw, 1.6rem);
@@ -863,7 +863,10 @@ html[data-theme="warm"] .btn.primary {
   box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
 }
 
-.sym-card svg { width: clamp(90px, 22vw, 140px); height: auto; display: block; }
+/* .sym-svg matches both the inline SVG fallback and the
+   generated PNG (<img class="sym-svg">) — same box either way. */
+.sym-card .sym-svg { width: clamp(90px, 22vw, 140px); height: auto; display: block; }
+.sym-card img.sym-svg { object-fit: contain; }
 
 .sym-label {
   font-family: var(--font-display);

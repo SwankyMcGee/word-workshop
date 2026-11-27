@@ -28,14 +28,78 @@
    symbols.js defines SYMBOLS = { id: '<svg inner markup>' }.
    The wrapper supplies the shared PECS-style attributes: bold
    dark outline, round joins, 100x100 card. Fills are flat
-   mid-tone colors that read on light and dark palettes alike. */
+   mid-tone colors that read on light and dark palettes alike.
+
+   Generated-art migration: ids listed in SYMBOL_PNG render as
+   <img src="img/symbols/<id>.png"> (the AI-generated cutouts)
+   instead of the hand-drawn SVG. If a PNG ever fails to load,
+   symFallback() swaps the inline SVG back in, so the list can
+   be filled in gradually, category by category, with no
+   broken-image risk. */
+
+const SYMBOL_PNG = new Set([
+  /* every id in img/symbols/*.png — generated PECS-style art.
+     To migrate another symbol later: drop its PNG in img/symbols/
+     and add its id here; remove the id to fall back to the SVG. */
+  'act-analyze', 'act-carry', 'act-climb', 'act-compare',
+  'act-cook', 'act-dance', 'act-eat', 'act-jump',
+  'act-measure', 'act-predict', 'act-read', 'act-run',
+  'act-sing', 'act-sleep', 'act-summarize', 'act-swim',
+  'act-throw', 'act-whisper', 'act-write', 'apple',
+  'banana', 'bee', 'bird', 'bread',
+  'broccoli', 'carbohydrate', 'carrot', 'cat',
+  'cheese', 'cookie', 'cow', 'dog',
+  'duck', 'ecosystem', 'egg', 'elephant',
+  'face-angry', 'face-anxious', 'face-confident', 'face-confused',
+  'face-curious', 'face-excited', 'face-frustrated', 'face-grateful',
+  'face-happy', 'face-overwhelmed', 'face-proud', 'face-reluctant',
+  'face-sad', 'face-scared', 'face-shy', 'face-surprised',
+  'face-tired', 'face-worried', 'fish', 'frog',
+  'giraffe', 'grain', 'habitat', 'horse',
+  'juice', 'lion', 'mammal', 'migration',
+  'milk', 'nat-atmosphere', 'nat-climate', 'nat-cloud',
+  'nat-erosion', 'nat-flower', 'nat-forest', 'nat-glacier',
+  'nat-leaf', 'nat-moon', 'nat-mountain', 'nat-ocean',
+  'nat-rain', 'nat-river', 'nat-seed', 'nat-snow',
+  'nat-star', 'nat-sun', 'nat-tree', 'nat-wind',
+  'nutrition', 'orange', 'penguin', 'pig',
+  'protein', 'rabbit', 'recipe', 'sandwich',
+  'sc-ball', 'sc-beach', 'sc-farm', 'school-bag',
+  'school-book', 'school-chair', 'school-clock', 'school-dictionary',
+  'school-eraser', 'school-essay', 'school-globe', 'school-grammar',
+  'school-homework', 'school-library', 'school-notebook', 'school-paint',
+  'school-pencil', 'school-ruler', 'school-scissors', 'school-teacher',
+  'school-thesis', 'sc-kitchen', 'sc-kite', 'sc-mail',
+  'sc-park', 'sc-school', 'sc-store', 'sheep',
+  'soup', 'spaghetti', 'strawberry', 'turtle',
+  'whale'
+]);
+
+function symFallback(img, id) {
+  const body = (typeof SYMBOLS !== 'undefined' && SYMBOLS[id]) ||
+               (typeof SYMBOLS_EXTRA !== 'undefined' && SYMBOLS_EXTRA[id]) ||
+               null;
+  if (!body || !img.parentNode) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = '<svg viewBox="0 0 100 100" class="' + img.className +
+    '" fill="none" stroke="var(--text)" stroke-width="4" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    body + '</svg>';
+  img.parentNode.replaceChild(tmp.firstChild, img);
+}
 
 function symSvg(id, cls) {
+  const klass = 'sym-svg' + (cls ? ' ' + cls : '');
+  if (typeof SYMBOL_PNG !== 'undefined' && SYMBOL_PNG.has(id)) {
+    return '<img src="img/symbols/' + id + '.png" class="' + klass +
+      '" alt="" aria-hidden="true" draggable="false" ' +
+      'onerror="symFallback(this,\'' + id + '\')">';
+  }
   const body = (typeof SYMBOLS !== 'undefined' && SYMBOLS[id]) ||
                (typeof SYMBOLS_EXTRA !== 'undefined' && SYMBOLS_EXTRA[id]) ||
                null;
   if (!body) return '';
-  return '<svg viewBox="0 0 100 100" class="sym-svg' + (cls ? ' ' + cls : '') +
+  return '<svg viewBox="0 0 100 100" class="' + klass +
     '" fill="none" stroke="var(--text)" stroke-width="4" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     body + '</svg>';
