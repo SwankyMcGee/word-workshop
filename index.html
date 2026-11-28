@@ -18,41 +18,9 @@
 
   <section class="hero">
     <div class="hero-art" aria-hidden="true">
-      <!-- A Toolshed shed with letters on its sign — inline SVG so
-           the whole picture follows the color palette. -->
-      <svg viewBox="0 0 300 210" role="img">
-        <title>The Learning Toolshed word shed</title>
-        <!-- roof -->
-        <path d="M20 95 L150 25 L280 95 Z" fill="var(--accent)"/>
-        <path d="M20 95 L150 25 L280 95" fill="none" stroke="var(--text)" stroke-width="5" stroke-linejoin="round"/>
-        <!-- body -->
-        <rect x="48" y="95" width="204" height="98" rx="6"
-              fill="var(--surface)" stroke="var(--text)" stroke-width="5"/>
-        <!-- door -->
-        <rect x="122" y="126" width="56" height="67" rx="5"
-              fill="var(--surface-2)" stroke="var(--text)" stroke-width="4"/>
-        <circle cx="167" cy="162" r="4" fill="var(--text)"/>
-        <!-- sign with A B C -->
-        <rect x="70" y="110" width="160" height="30" rx="8"
-              fill="var(--accent2)" stroke="var(--text)" stroke-width="4"/>
-        <g fill="var(--text)" font-family="Segoe UI, Arial, sans-serif"
-           font-weight="800" font-size="19" text-anchor="middle">
-          <text x="103" y="132">A</text>
-          <text x="150" y="132">B</text>
-          <text x="197" y="132">C</text>
-        </g>
-        <!-- speech-bubble sticker by the door -->
-        <g transform="translate(192,148)">
-          <rect x="0" y="0" width="48" height="30" rx="8"
-                fill="var(--surface)" stroke="var(--text)" stroke-width="3"/>
-          <path d="M12 30 l-2 10 12 -10" fill="var(--surface)"
-                stroke="var(--text)" stroke-width="3" stroke-linejoin="round"/>
-          <g fill="var(--accent)">
-            <circle cx="14" cy="15" r="3.5"/><circle cx="24" cy="15" r="3.5"/>
-            <circle cx="34" cy="15" r="3.5"/>
-          </g>
-        </g>
-      </svg>
+      <!-- The Toolshed shed, one AI-generated WebP per palette.
+           word.css paints it from --hero-img so it swaps with the
+           theme; the tinted disc behind stays pure CSS. -->
     </div>
     <div class="hero-copy">
       <p class="hero-kicker">The Learning Toolshed</p>
